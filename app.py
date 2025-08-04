@@ -1,24 +1,24 @@
 import pygame
-from hex import Hex
+from hexagon import Hex, HexRenderer
 
-# Initialize pygame
+
+# Initialize Pygame
 pygame.init()
 screen = pygame.display.set_mode((800, 600))
-pygame.display.set_caption("Hexagon Display")
 
-# Create a hexagon
+# Create hexagon and renderer
 hexagon = Hex(400, 300, radius=100)
+renderer = HexRenderer(hexagon, fill_color=(255, 0, 0))  # Red hexagon
 
-# Main game loop
+# Main loop
 running = True
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
     
-    screen.fill((255, 255, 255))
-    pygame.draw.polygon(screen, (0, 0, 255), hexagon.get_points())
-    pygame.draw.polygon(screen, (0, 0, 0), hexagon.get_points(), hexagon.border_size)
+    screen.fill((255, 255, 255))  # White background
+    renderer.draw(screen)
     pygame.display.flip()
 
 pygame.quit()
