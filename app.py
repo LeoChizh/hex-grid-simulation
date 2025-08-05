@@ -51,22 +51,24 @@ def generate_hex_grid(center_x, center_y, radius, rings):
         hexes.extend(next_ring)
         current_ring = next_ring
     
-    expected_count = 1 + 3*rings*(rings + 1)  # Center + 3n(n+1)
-    
     return hexes
 
 class InteractiveHexRenderer(HexRenderer):
-    """Enhanced renderer that handles click interactions"""
-    def __init__(self, hex, base_color, highlight_color, neighbor_color, border_color):
+    """Enhanced renderer that handles click interactions and displays numbers"""
+    def __init__(self, hex, base_color, highlight_color, neighbor_color, border_color, 
+                 text_color=(0, 0, 0), font_size=20, number=None):
         super().__init__(hex, base_color, border_color)
         self.base_color = base_color
         self.highlight_color = highlight_color
         self.neighbor_color = neighbor_color
         self.is_highlighted = False
         self.is_neighbor = False
+        self.text_color = text_color
+        self.font = pygame.font.SysFont(None, font_size)
+        self.number = number
     
     def draw(self, surface):
-        """Draw with appropriate color based on state"""
+        """Draw with appropriate color based on state and optional number"""
         if self.is_highlighted:
             color = self.highlight_color
         elif self.is_neighbor:
@@ -76,6 +78,16 @@ class InteractiveHexRenderer(HexRenderer):
         
         pygame.draw.polygon(surface, color, self.hex.points)
         pygame.draw.polygon(surface, self.border_color, self.hex.points, self.border_width)
+        
+        # Draw number if it exists
+        if self.number is not None:
+            text_surface = self.font.render(str(self.number), True, self.text_color)
+            text_rect = text_surface.get_rect(center=(self.hex.x, self.hex.y))
+            surface.blit(text_surface, text_rect)
+    
+    def set_number(self, number):
+        """Set the number to display on the hex"""
+        self.number = number
     
     def contains_point(self, point):
         """Check if a point is inside this hexagon"""
@@ -92,8 +104,8 @@ class InteractiveHexRenderer(HexRenderer):
 
 
 hex_grid = generate_hex_grid(GRID_OFFSET_X, GRID_OFFSET_Y, HEX_RADIUS, RINGS)
-next_step = hex_grid[1].create_neighbors()
-hex_grid.extend(next_step)
+#next_step = hex_grid[1].create_neighbors()
+#hex_grid.extend(next_step)
 
 
 
@@ -101,7 +113,7 @@ hex_grid.extend(next_step)
 renderers = []
 for hex in hex_grid:
         renderers.append(InteractiveHexRenderer(
-            hex, HEX_FILL, HEX_HIGHLIGHT, NEIGHBOR_HIGHLIGHT, HEX_BORDER
+            hex, HEX_FILL, HEX_HIGHLIGHT, NEIGHBOR_HIGHLIGHT, HEX_BORDER, number=hex_grid.index(hex)
         ))
 
 # Main game loop

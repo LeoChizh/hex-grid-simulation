@@ -256,23 +256,14 @@ class GridHex(Hex):
                 self.set_neighbor(direction, new_hex)
                 surrounding_hexes.append(new_hex)
                 newly_created.append(new_hex)
+                print(f"x = {new_hex.x} y = {new_hex.y}")
 
         # Connect neighbors in one circular pass
-        if len(surrounding_hexes) > 1:
-            prev_hex = surrounding_hexes[-1]
-            for current_hex in surrounding_hexes:
-                try:
-                    # Connect current to previous (clockwise)
-                    dir_to_prev = current_hex.neighbor_side(prev_hex)
-                    current_hex.set_neighbor(dir_to_prev, prev_hex, bidirectional=True)
-                    
-                    # Connect previous to current (counter-clockwise)
-                    dir_to_current = prev_hex.neighbor_side(current_hex)
-                    prev_hex.set_neighbor(dir_to_current, current_hex, bidirectional=True)
-                except ValueError:
-                    pass
-                
-                prev_hex = current_hex
+        prev_hex = surrounding_hexes[-1]
+        for i in range(6):
+            dir_to_prev = surrounding_hexes[i].neighbor_side(prev_hex)
+            surrounding_hexes[i].set_neighbor(dir_to_prev, prev_hex, bidirectional=True)
+            prev_hex = surrounding_hexes[i]
 
         return newly_created
     
