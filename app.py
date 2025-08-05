@@ -151,8 +151,6 @@ class HexGridApp:
                             random.randint(50, 255)
                         )
                     
-                    # Increment visit count for new hex
-                    self.random_hex.number += 1
                     break
     
     def handle_events(self):
