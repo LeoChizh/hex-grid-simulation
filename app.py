@@ -1,24 +1,127 @@
 import pygame
-from hexagon import Hex, HexRenderer
+import sys
+import math
+from hexagon import GridHex, HexRenderer
 
-
-# Initialize Pygame
+# Initialize pygame
 pygame.init()
-screen = pygame.display.set_mode((800, 600))
 
-# Create hexagon and renderer
-hexagon = Hex(400, 300, radius=100)
-renderer = HexRenderer(hexagon, fill_color=(255, 0, 0))  # Red hexagon
+# Screen dimensions
+SCREEN_WIDTH = 800
+SCREEN_HEIGHT = 600
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+pygame.display.set_caption("Hex Grid with Neighbor Highlighting")
 
-# Main loop
+# Colors
+BACKGROUND = (240, 240, 240)
+HEX_FILL = (100, 200, 100)
+HEX_HIGHLIGHT = (200, 100, 100)  # Color for clicked hex
+NEIGHBOR_HIGHLIGHT = (200, 200, 100)  # Color for neighbors
+HEX_BORDER = (0, 0, 0)
+
+# Hex parameters
+HEX_RADIUS = 30
+GRID_OFFSET_X = 300
+GRID_OFFSET_Y = 300
+
+
+class InteractiveHexRenderer(HexRenderer):
+    """Enhanced renderer that handles click interactions"""
+    def __init__(self, hex, base_color, highlight_color, neighbor_color, border_color):
+        super().__init__(hex, base_color, border_color)
+        self.base_color = base_color
+        self.highlight_color = highlight_color
+        self.neighbor_color = neighbor_color
+        self.is_highlighted = False
+        self.is_neighbor = False
+    
+    def draw(self, surface):
+        """Draw with appropriate color based on state"""
+        if self.is_highlighted:
+            color = self.highlight_color
+        elif self.is_neighbor:
+            color = self.neighbor_color
+        else:
+            color = self.base_color
+        
+        pygame.draw.polygon(surface, color, self.hex.points)
+        pygame.draw.polygon(surface, self.border_color, self.hex.points, self.border_width)
+    
+    def contains_point(self, point):
+        """Check if a point is inside this hexagon"""
+        # Simple rectangular hitbox for demo (proper hex collision would be better)
+        hex_rect = pygame.Rect(
+            self.hex.x - self.hex.radius,
+            self.hex.y - self.hex.radius,
+            self.hex.radius * 2,
+            self.hex.radius * 2
+        )
+        return hex_rect.collidepoint(point)
+
+# Create a 7 hex:
+hexes = []
+central_hex = GridHex(GRID_OFFSET_X,GRID_OFFSET_Y,HEX_RADIUS)
+hexes.append(central_hex)
+suround_hex = central_hex.create_neighbors()
+
+for hex in suround_hex:
+    hexes.append(hex)
+
+
+# Create interactive renderers
+renderers = []
+for hex in hexes:
+        renderers.append(InteractiveHexRenderer(
+            hex, HEX_FILL, HEX_HIGHLIGHT, NEIGHBOR_HIGHLIGHT, HEX_BORDER
+        ))
+
+# Main game loop
+clock = pygame.time.Clock()
 running = True
+
+def reset_highlights():
+    """Reset all highlight states"""
+    for renderer in renderers:
+        renderer.is_highlighted = False
+        renderer.is_neighbor = False
+
+def highlight_neighbors(center_renderer):
+    """Highlight all neighbors of the clicked hex"""
+    reset_highlights()
+    center_renderer.is_highlighted = True
+    
+    # Highlight all neighbors
+    for direction in center_renderer.hex.neighbors:
+        neighbor = center_renderer.hex.get_neighbor(direction)
+        if neighbor:
+            # Find the renderer for this neighbor hex
+            for renderer in renderers:
+                if renderer.hex == neighbor:
+                    renderer.is_neighbor = True
+                    break
+
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:  # Left click
+                mouse_pos = pygame.mouse.get_pos()
+                for renderer in renderers:
+                    if renderer.contains_point(mouse_pos):
+                        highlight_neighbors(renderer)
+                        break
     
-    screen.fill((255, 255, 255))  # White background
-    renderer.draw(screen)
+    # Clear screen
+    screen.fill(BACKGROUND)
+    
+    # Draw all hexes
+    for renderer in renderers:
+        renderer.draw(screen)
+    
+    # Update display
     pygame.display.flip()
+    clock.tick(60)
 
 pygame.quit()
+sys.exit()

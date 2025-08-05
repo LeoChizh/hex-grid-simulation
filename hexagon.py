@@ -1,3 +1,4 @@
+#hexagon.py
 import math
 import pygame
 
@@ -86,3 +87,182 @@ class HexRenderer:
         if border_color:
             self.border_color = border_color
    
+class GridHex(Hex):
+    """
+    Enhanced hexagon class with neighbor management for game grids.
+    Inherits from base Hex class and adds directional neighbor relationships.
+    """
+    
+    # Direction constants for type safety and autocompletion
+    TOP_LEFT = 'top_left'
+    TOP_RIGHT = 'top_right'
+    LEFT = 'left'
+    RIGHT = 'right'
+    BOTTOM_LEFT = 'bottom_left'
+    BOTTOM_RIGHT = 'bottom_right'
+    
+    def __init__(self, x, y, radius=150):
+        """
+        Initialize a grid-ready hexagon with neighbor tracking
+        Args:
+            x, y: Center coordinates
+            radius: Hexagon size
+        """
+        super().__init__(x, y, radius)
+        
+        # Neighbor storage dictionary
+        self._neighbors = {
+            self.TOP_LEFT: None,
+            self.TOP_RIGHT: None,
+            self.LEFT: None,
+            self.RIGHT: None,
+            self.BOTTOM_LEFT: None,
+            self.BOTTOM_RIGHT: None
+        }
+        
+    def set_neighbor(self, direction, hex_cell, bidirectional=True):
+        """
+        Set adjacent hexagon in specified direction
+        Args:
+            direction: One of the direction constants (TOP_LEFT, etc.)
+            hex_cell: GridHex instance to set as neighbor
+            bidirectional: If True, automatically sets reciprocal relationship
+        """
+        if direction not in self._neighbors:
+            raise ValueError(f"Invalid direction. Use: {list(self._neighbors.keys())}")
+        
+        self._neighbors[direction] = hex_cell
+        
+        if bidirectional and hex_cell is not None:
+            opposite_dir = self._get_opposite_direction(direction)
+            hex_cell._neighbors[opposite_dir] = self
+    
+    def _get_opposite_direction(self, direction):
+        """Returns the reciprocal direction for automatic linking"""
+        opposites = {
+            self.TOP_LEFT: self.BOTTOM_RIGHT,
+            self.TOP_RIGHT: self.BOTTOM_LEFT,
+            self.LEFT: self.RIGHT,
+            self.RIGHT: self.LEFT,
+            self.BOTTOM_LEFT: self.TOP_RIGHT,
+            self.BOTTOM_RIGHT: self.TOP_LEFT
+        }
+        return opposites[direction]
+    
+    def get_neighbor(self, direction):
+        """Retrieve neighbor in specified direction"""
+        return self._neighbors.get(direction)
+    
+    @property
+    def neighbors(self):
+        """Returns dictionary of existing neighbors (non-None values)"""
+        return {k: v for k, v in self._neighbors.items() if v is not None}
+    
+    def debug_print_neighbors(self):
+        """Debug helper to visualize connections"""
+        print(f"Hex at ({self.x}, {self.y}) neighbors:")
+        for dir, neighbor in self.neighbors.items():
+            if neighbor:
+                print(f"  {dir}: ({neighbor.x}, {neighbor.y})")
+            else:
+                print(f"  {dir}: None")
+
+    def neighbor_side(self, grid_hex):
+        """
+        Determines which side of the current hex the neighbor is on.
+        Returns one of the direction constants (TOP_LEFT, TOP_RIGHT, etc.)
+        
+        Args:
+            grid_hex: The neighboring GridHex to check
+            
+        Returns:
+            str: The direction constant where the neighbor is located
+            
+        Raises:
+            ValueError: If the hex is not a direct neighbor
+        """
+        if not isinstance(grid_hex, GridHex):
+            raise ValueError("Input must be a GridHex instance")
+        
+        dx = grid_hex.x - self.x
+        dy = grid_hex.y - self.y
+        distance = math.sqrt(dx**2 + dy**2)
+        
+        # Check if hexes are actually neighbors
+        max_distance = self.radius * 2.0  # 2*radius is maximum between adjacent hex centers
+        if distance > max_distance + 1e-6:  # Small tolerance for floating point
+            raise ValueError(f"Hex is not a direct neighbor (distance {distance:.2f} > {max_distance:.2f})")
+        
+        angle = math.atan2(dy, dx)
+        
+        # Normalize angle to [0, 2π)
+        if angle < 0:
+            angle += 2 * math.pi
+        
+        # Hex direction angle ranges (60° sectors offset by 30°)
+        angle_ranges = {
+            self.RIGHT: (-math.pi/6, math.pi/6),
+            self.TOP_RIGHT: (math.pi/6, math.pi/2),
+            self.TOP_LEFT: (math.pi/2, 5*math.pi/6),
+            self.LEFT: (5*math.pi/6, 7*math.pi/6),
+            self.BOTTOM_LEFT: (7*math.pi/6, 3*math.pi/2),
+            self.BOTTOM_RIGHT: (3*math.pi/2, 11*math.pi/6)
+        }
+        
+        # Find which sector the angle falls into
+        for direction, (start, end) in angle_ranges.items():
+            # Handle wrap-around for negative start angle
+            effective_angle = angle
+            if start < 0:
+                if angle >= 2*math.pi + start:
+                    effective_angle = angle - 2*math.pi
+            
+            if start <= effective_angle < end:
+                return direction
+        
+        # If we get here, return RIGHT as default (for angles near 2π)
+        return self.RIGHT
+        
+
+    def create_neighbors(self):
+        """
+        Creates and connects all 6 surrounding hexes with perfect hexagonal geometry.
+        Returns list of new hexes with all correct neighbor relationships established.
+        """
+        new_hexes = []
+        radius = self.radius
+        hex_width = math.sqrt(3) * radius
+        hex_height = 1.5 * radius
+
+        # Hexagonal directions and their relative positions
+        directions = [
+            (self.RIGHT, (hex_width, 0)),
+            (self.TOP_RIGHT, (hex_width/2, -hex_height)),
+            (self.TOP_LEFT, (-hex_width/2, -hex_height)),
+            (self.LEFT, (-hex_width, 0)),
+            (self.BOTTOM_LEFT, (-hex_width/2, hex_height)),
+            (self.BOTTOM_RIGHT, (hex_width/2, hex_height))
+        ]
+
+        # Create all surrounding hexes and connect to center
+        for direction, (dx, dy) in directions:
+            new_hex = GridHex(self.x + dx, self.y + dy, radius)
+            self.set_neighbor(direction, new_hex)
+            new_hexes.append(new_hex)
+
+        # Connect each surrounding hex to its adjacent neighbors
+        for i, hex in enumerate(new_hexes):
+            # Connect to next hex in clockwise direction
+            next_hex = new_hexes[(i + 1) % 6]
+            # Connect to previous hex in counter-clockwise direction
+            prev_hex = new_hexes[(i - 1) % 6]
+            
+            # Determine correct directions for these connections
+            next_dir = hex.neighbor_side(next_hex)
+            prev_dir = hex.neighbor_side(prev_hex)
+            
+            # Establish connections
+            hex.set_neighbor(next_dir, next_hex)
+            hex.set_neighbor(prev_dir, prev_hex)
+
+        return new_hexes
