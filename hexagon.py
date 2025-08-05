@@ -134,10 +134,10 @@ class GridHex(Hex):
         self._neighbors[direction] = hex_cell
         
         if bidirectional and hex_cell is not None:
-            opposite_dir = self.get_opposite_direction(direction)
+            opposite_dir = self._get_opposite_direction(direction)
             hex_cell._neighbors[opposite_dir] = self
     
-    def get_opposite_direction(self, direction):
+    def _get_opposite_direction(self, direction):
         """Returns the reciprocal direction for automatic linking"""
         opposites = {
             self.TOP_LEFT: self.BOTTOM_RIGHT,
@@ -193,7 +193,7 @@ class GridHex(Hex):
         if distance > max_distance + 1e-6:  # Small tolerance for floating point
             raise ValueError(f"Hex is not a direct neighbor (distance {distance:.2f} > {max_distance:.2f})")
         
-        angle = math.atan2(dy, dx)
+        angle = math.atan2(-dy, dx)
         
         # Normalize angle to [0, 2π)
         if angle < 0:
@@ -236,11 +236,11 @@ class GridHex(Hex):
         # Hexagonal directions and offsets
         directions = [
             (self.RIGHT, (hex_width, 0)),
-            (self.TOP_RIGHT, (hex_width/2, hex_height)),
-            (self.TOP_LEFT, (-hex_width/2, hex_height)),
+            (self.TOP_RIGHT, (hex_width/2, -hex_height)),
+            (self.TOP_LEFT, (-hex_width/2, -hex_height)),
             (self.LEFT, (-hex_width, 0)),
-            (self.BOTTOM_LEFT, (-hex_width/2, -hex_height)),
-            (self.BOTTOM_RIGHT, (hex_width/2, -hex_height))
+            (self.BOTTOM_LEFT, (-hex_width/2, hex_height)),
+            (self.BOTTOM_RIGHT, (hex_width/2, hex_height))
         ]
 
         # Track newly created hexes separately
