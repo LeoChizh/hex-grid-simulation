@@ -226,15 +226,14 @@ class GridHex(Hex):
 
     def create_neighbors(self):
         """
-        Creates and connects all 6 surrounding hexes with perfect hexagonal geometry.
-        Returns list of new hexes with all correct neighbor relationships established.
+        Creates missing neighboring hexes and establishes all connections.
+        Returns list of newly created hexes only.
         """
-        new_hexes = []
         radius = self.radius
         hex_width = math.sqrt(3) * radius
         hex_height = 1.5 * radius
 
-        # Hexagonal directions and their relative positions
+        # Hexagonal directions and offsets
         directions = [
             (self.RIGHT, (hex_width, 0)),
             (self.TOP_RIGHT, (hex_width/2, -hex_height)),
@@ -244,25 +243,36 @@ class GridHex(Hex):
             (self.BOTTOM_RIGHT, (hex_width/2, hex_height))
         ]
 
-        # Create all surrounding hexes and connect to center
+        # Track newly created hexes separately
+        newly_created = []
+        surrounding_hexes = []
+
         for direction, (dx, dy) in directions:
-            new_hex = GridHex(self.x + dx, self.y + dy, radius)
-            self.set_neighbor(direction, new_hex)
-            new_hexes.append(new_hex)
+            existing = self.get_neighbor(direction)
+            if existing:
+                surrounding_hexes.append(existing)
+            else:
+                new_hex = GridHex(self.x + dx, self.y + dy, radius)
+                self.set_neighbor(direction, new_hex)
+                surrounding_hexes.append(new_hex)
+                newly_created.append(new_hex)
 
-        # Connect each surrounding hex to its adjacent neighbors
-        for i, hex in enumerate(new_hexes):
-            # Connect to next hex in clockwise direction
-            next_hex = new_hexes[(i + 1) % 6]
-            # Connect to previous hex in counter-clockwise direction
-            prev_hex = new_hexes[(i - 1) % 6]
-            
-            # Determine correct directions for these connections
-            next_dir = hex.neighbor_side(next_hex)
-            prev_dir = hex.neighbor_side(prev_hex)
-            
-            # Establish connections
-            hex.set_neighbor(next_dir, next_hex)
-            hex.set_neighbor(prev_dir, prev_hex)
+        # Connect neighbors in one circular pass
+        if len(surrounding_hexes) > 1:
+            prev_hex = surrounding_hexes[-1]
+            for current_hex in surrounding_hexes:
+                try:
+                    # Connect current to previous (clockwise)
+                    dir_to_prev = current_hex.neighbor_side(prev_hex)
+                    current_hex.set_neighbor(dir_to_prev, prev_hex, bidirectional=True)
+                    
+                    # Connect previous to current (counter-clockwise)
+                    dir_to_current = prev_hex.neighbor_side(current_hex)
+                    prev_hex.set_neighbor(dir_to_current, current_hex, bidirectional=True)
+                except ValueError:
+                    pass
+                
+                prev_hex = current_hex
 
-        return new_hexes
+        return newly_created
+    

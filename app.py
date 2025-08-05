@@ -23,7 +23,37 @@ HEX_BORDER = (0, 0, 0)
 HEX_RADIUS = 30
 GRID_OFFSET_X = 300
 GRID_OFFSET_Y = 300
+RINGS = 1
 
+# In generate_hex_grid:
+def generate_hex_grid(center_x, center_y, radius, rings):
+    hexes = []
+    coord_set = set()  # Track coordinates for duplicates
+    
+    central_hex = GridHex(center_x, center_y, radius)
+    hexes.append(central_hex)
+    coord_set.add((round(central_hex.x, 6), round(central_hex.y, 6)))  # Rounded to avoid fp issues
+
+    current_ring = [central_hex]
+    
+    for ring_num in range(1, rings + 1):
+        next_ring = []
+        
+        for hex in current_ring:
+            newly_created = hex.create_neighbors()
+            
+            for new_hex in newly_created:
+                coord = (round(new_hex.x, 6), round(new_hex.y, 6))
+                if coord not in coord_set:
+                    coord_set.add(coord)
+                    next_ring.append(new_hex)
+        
+        hexes.extend(next_ring)
+        current_ring = next_ring
+    
+    expected_count = 1 + 3*rings*(rings + 1)  # Center + 3n(n+1)
+    
+    return hexes
 
 class InteractiveHexRenderer(HexRenderer):
     """Enhanced renderer that handles click interactions"""
@@ -58,19 +88,18 @@ class InteractiveHexRenderer(HexRenderer):
         )
         return hex_rect.collidepoint(point)
 
-# Create a 7 hex:
-hexes = []
-central_hex = GridHex(GRID_OFFSET_X,GRID_OFFSET_Y,HEX_RADIUS)
-hexes.append(central_hex)
-suround_hex = central_hex.create_neighbors()
 
-for hex in suround_hex:
-    hexes.append(hex)
+
+
+hex_grid = generate_hex_grid(GRID_OFFSET_X, GRID_OFFSET_Y, HEX_RADIUS, RINGS)
+next_step = hex_grid[1].create_neighbors()
+hex_grid.extend(next_step)
+
 
 
 # Create interactive renderers
 renderers = []
-for hex in hexes:
+for hex in hex_grid:
         renderers.append(InteractiveHexRenderer(
             hex, HEX_FILL, HEX_HIGHLIGHT, NEIGHBOR_HIGHLIGHT, HEX_BORDER
         ))
