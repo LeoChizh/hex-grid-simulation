@@ -1,5 +1,6 @@
 import pygame
 import sys
+import random
 from hexagon import GridHex
 from interactive_hex import InteractiveHexRenderer
 
@@ -16,7 +17,7 @@ class HexGridApp:
         # Color definitions
         self.colors = {
             'background': (240, 240, 240),
-            'hex_fill': (100, 200, 100),
+            'hex_fill': (230, 230, 230),
             'hex_highlight': (200, 100, 100),
             'neighbor_highlight': (200, 200, 100),
             'hex_border': (0, 0, 0),
@@ -27,12 +28,18 @@ class HexGridApp:
         self.create_hex_grid()
         self.clock = pygame.time.Clock()
         self.running = True
+        
+        # Set up for random movement
+        self.random_hex = self.renderers[0]
+        self.random_hex.is_highlighted = True
+        self.move_counter = 0
+        self.color_change_counter = 0
     
     def init_pygame(self):
         """Initialize pygame and create the display surface."""
         pygame.init()
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
-        pygame.display.set_caption("Hex Grid with Neighbor Highlighting")
+        pygame.display.set_caption("Hex Grid with Random Movement")
     
     def create_hex_grid(self):
         """Generate the hex grid and create interactive renderers."""
@@ -76,7 +83,7 @@ class HexGridApp:
     def create_renderers(self, hexes):
         """Create interactive renderers for each hexagon."""
         renderers = []
-        for idx, hex in enumerate(hexes):
+        for hex in hexes:
             renderer = InteractiveHexRenderer(
                 hex=hex,
                 base_color=self.colors['hex_fill'],
@@ -84,7 +91,7 @@ class HexGridApp:
                 neighbor_color=self.colors['neighbor_highlight'],
                 border_color=self.colors['hex_border'],
                 text_color=self.colors['text'],
-                number=idx
+                number=0
             )
             renderers.append(renderer)
         return renderers
@@ -95,57 +102,73 @@ class HexGridApp:
             renderer.is_highlighted = False
             renderer.is_neighbor = False
     
-    def highlight_neighbors(self, center_renderer):
-        """Highlight all neighbors of the clicked hex."""
-        self.reset_highlights()
-        center_renderer.is_highlighted = True
+    def move_random_hex(self):
+        """Move the randomly selected hex to a neighboring position with enhanced visual effects.
         
-        for direction in center_renderer.hex.neighbors:
-            neighbor = center_renderer.hex.get_neighbor(direction)
-            if neighbor:
-                for renderer in self.renderers:
-                    if renderer.hex == neighbor:
-                        renderer.is_neighbor = True
-                        break
-
-    def highlight_directional_neighbor(self, center_renderer, direction):
-        """Highlight only the neighbor in the specified direction of the clicked hex.
-        
-        Args:
-            center_renderer: The renderer object of the center hexagon
-            direction: The direction to highlight one of: 'left', 'rigth', 'top_right', 'top_left', 'bottom_right', 'bottom_left'
+        Features:
+        - Smooth color transitions for both current and new hex
+        - Number increments that affect color in a predictable way
+        - First visits get brighter colors than subsequent visits
         """
-        # First reset any existing highlights
-        self.reset_highlights()
+        # Define all possible directions
+        directions = ['left', 'right', 'top_right', 'top_left', 'bottom_right', 'bottom_left']
         
-        # Highlight the center hex
-        center_renderer.is_highlighted = True
+        # Choose a random direction
+        direction = random.choice(directions)
         
-        # Get the neighbor in the specified direction
-        neighbor = center_renderer.hex.get_neighbor(direction)
+        # Get neighbor in chosen direction
+        neighbor = self.random_hex.hex.get_neighbor(direction)
         
-        # If neighbor exists in this direction
         if neighbor:
-            # Find and highlight its renderer
+            # Find the renderer for this neighbor
             for renderer in self.renderers:
                 if renderer.hex == neighbor:
-                    renderer.is_neighbor = True
-                    return  # Found and highlighted, we're done
+                    # Update current hex before moving
+                    self.random_hex.is_highlighted = False
+                    self.random_hex.number += 1
+                    
+                    # Calculate new color based on visit count (minimum 50 for each channel)
+                    r = max(50, self.colors['hex_fill'][0] - (self.random_hex.number * 2))
+                    g = max(50, self.colors['hex_fill'][1] - (self.random_hex.number * 5))
+                    b = max(50, self.colors['hex_fill'][2] - (self.random_hex.number * 3))
+                    self.random_hex.base_color = (r, g, b)
+                    
+                    # Move to new hex
+                    self.random_hex = renderer
+                    self.random_hex.is_highlighted = True
+                    
+                    # Set new hex color - brighter if first visit
+                    if self.random_hex.number == 0:
+                        self.random_hex.base_color = (
+                            random.randint(200, 255),
+                            random.randint(200, 255),
+                            random.randint(200, 255)
+                        )
+                    else:
+                        self.random_hex.base_color = (
+                            random.randint(50, 255),
+                            random.randint(50, 255),
+                            random.randint(50, 255)
+                        )
+                    
+                    # Increment visit count for new hex
+                    self.random_hex.number += 1
+                    break
     
     def handle_events(self):
         """Process all pygame events."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                self.handle_click(pygame.mouse.get_pos())
     
-    def handle_click(self, mouse_pos):
-        """Handle mouse click events."""
-        for renderer in self.renderers:
-            if renderer.contains_point(mouse_pos):
-                self.highlight_neighbors(renderer)
-                break
+    def update(self):
+        """Update game state."""
+        self.move_counter += 1
+        
+        # Move the random hex and change its color every 30 frames (0.5 seconds at 60 FPS)
+        if self.move_counter >= 5:
+            self.move_random_hex()
+            self.move_counter = 0
     
     def render(self):
         """Render all game elements."""
@@ -158,6 +181,7 @@ class HexGridApp:
         """Main game loop."""
         while self.running:
             self.handle_events()
+            self.update()
             self.render()
             self.clock.tick(60)
         

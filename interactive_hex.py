@@ -39,9 +39,6 @@ class InteractiveHexRenderer(HexRenderer):
         text_rect = text_surface.get_rect(center=(self.hex.x, self.hex.y))
         surface.blit(text_surface, text_rect)
     
-    def set_number(self, number):
-        """Set the number to display on the hex."""
-        self.number = number
     
     def contains_point(self, point):
         """Check if a point is inside this hexagon's bounding rectangle."""
