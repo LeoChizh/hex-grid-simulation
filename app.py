@@ -7,8 +7,8 @@ from hexagon import GridHex, HexRenderer
 pygame.init()
 
 # Screen dimensions
-SCREEN_WIDTH = 800
-SCREEN_HEIGHT = 600
+SCREEN_WIDTH = 1800
+SCREEN_HEIGHT = 1000
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 pygame.display.set_caption("Hex Grid with Neighbor Highlighting")
 
@@ -20,33 +20,42 @@ NEIGHBOR_HIGHLIGHT = (200, 200, 100)  # Color for neighbors
 HEX_BORDER = (0, 0, 0)
 
 # Hex parameters
-HEX_RADIUS = 30
-GRID_OFFSET_X = 300
-GRID_OFFSET_Y = 300
-RINGS = 1
+HEX_RADIUS = 20
+HEX_OFFSET_X = SCREEN_WIDTH // 2
+HEX_OFFSET_Y = SCREEN_HEIGHT // 2
 
-# In generate_hex_grid:
-def generate_hex_grid(center_x, center_y, radius, rings):
-    hexes = []
-    coord_set = set()  # Track coordinates for duplicates
-    
-    central_hex = GridHex(center_x, center_y, radius)
-    hexes.append(central_hex)
-    coord_set.add((round(central_hex.x, 6), round(central_hex.y, 6)))  # Rounded to avoid fp issues
 
-    current_ring = [central_hex]
+def generate_hex_grid(center_x, center_y, radius, generations=2):
+    """
+    Generates a hexagonal grid with concentric rings around a center hex.
     
-    for ring_num in range(1, rings + 1):
+    Args:
+        center_x, center_y: Center position for the grid
+        radius: Radius of each hexagon
+        generations: Number of concentric rings to generate (0 = just center hex)
+    
+    Returns:
+        List of GridHex objects in the generated grid
+    """
+    center_hex = GridHex(center_x, center_y, radius)
+    hexes = [center_hex]
+    
+    if generations < 1:
+        return hexes
+    
+    current_ring = center_hex.create_neighbors()
+    hexes.extend(current_ring)
+    
+    for _ in range(1, generations):
         next_ring = []
+        # Pre-allocate memory for performance
+        next_ring_append = next_ring.append
         
         for hex in current_ring:
-            newly_created = hex.create_neighbors()
-            
-            for new_hex in newly_created:
-                coord = (round(new_hex.x, 6), round(new_hex.y, 6))
-                if coord not in coord_set:
-                    coord_set.add(coord)
-                    next_ring.append(new_hex)
+            # Directly extend with new neighbors
+            for new_hex in hex.create_neighbors():
+                if new_hex not in hexes:  # Quick membership check
+                    next_ring_append(new_hex)
         
         hexes.extend(next_ring)
         current_ring = next_ring
@@ -102,18 +111,15 @@ class InteractiveHexRenderer(HexRenderer):
 
 
 
-
-hex_grid = generate_hex_grid(GRID_OFFSET_X, GRID_OFFSET_Y, HEX_RADIUS, RINGS)
-#next_step = hex_grid[1].create_neighbors()
-#hex_grid.extend(next_step)
+hexes = generate_hex_grid(HEX_OFFSET_X, HEX_OFFSET_Y, HEX_RADIUS, generations=15)
 
 
 
 # Create interactive renderers
 renderers = []
-for hex in hex_grid:
+for hex in hexes:
         renderers.append(InteractiveHexRenderer(
-            hex, HEX_FILL, HEX_HIGHLIGHT, NEIGHBOR_HIGHLIGHT, HEX_BORDER, number=hex_grid.index(hex)
+            hex, HEX_FILL, HEX_HIGHLIGHT, NEIGHBOR_HIGHLIGHT, HEX_BORDER, number=hexes.index(hex)
         ))
 
 # Main game loop

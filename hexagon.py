@@ -134,10 +134,10 @@ class GridHex(Hex):
         self._neighbors[direction] = hex_cell
         
         if bidirectional and hex_cell is not None:
-            opposite_dir = self._get_opposite_direction(direction)
+            opposite_dir = self.get_opposite_direction(direction)
             hex_cell._neighbors[opposite_dir] = self
     
-    def _get_opposite_direction(self, direction):
+    def get_opposite_direction(self, direction):
         """Returns the reciprocal direction for automatic linking"""
         opposites = {
             self.TOP_LEFT: self.BOTTOM_RIGHT,
@@ -236,34 +236,41 @@ class GridHex(Hex):
         # Hexagonal directions and offsets
         directions = [
             (self.RIGHT, (hex_width, 0)),
-            (self.TOP_RIGHT, (hex_width/2, -hex_height)),
-            (self.TOP_LEFT, (-hex_width/2, -hex_height)),
+            (self.TOP_RIGHT, (hex_width/2, hex_height)),
+            (self.TOP_LEFT, (-hex_width/2, hex_height)),
             (self.LEFT, (-hex_width, 0)),
-            (self.BOTTOM_LEFT, (-hex_width/2, hex_height)),
-            (self.BOTTOM_RIGHT, (hex_width/2, hex_height))
+            (self.BOTTOM_LEFT, (-hex_width/2, -hex_height)),
+            (self.BOTTOM_RIGHT, (hex_width/2, -hex_height))
         ]
 
         # Track newly created hexes separately
         newly_created = []
-        surrounding_hexes = []
-
+        surrouded_hex = []
+        
         for direction, (dx, dy) in directions:
             existing = self.get_neighbor(direction)
-            if existing:
-                surrounding_hexes.append(existing)
-            else:
+            if not existing:
                 new_hex = GridHex(self.x + dx, self.y + dy, radius)
                 self.set_neighbor(direction, new_hex)
-                surrounding_hexes.append(new_hex)
                 newly_created.append(new_hex)
-                print(f"x = {new_hex.x} y = {new_hex.y}")
+                surrouded_hex.append(new_hex)
+            else:
+                surrouded_hex.append(existing)
 
-        # Connect neighbors in one circular pass
-        prev_hex = surrounding_hexes[-1]
-        for i in range(6):
-            dir_to_prev = surrounding_hexes[i].neighbor_side(prev_hex)
-            surrounding_hexes[i].set_neighbor(dir_to_prev, prev_hex, bidirectional=True)
-            prev_hex = surrounding_hexes[i]
+        # Connect newly created neighbors to each other
+        for i in range(len(surrouded_hex)):
+            current = surrouded_hex[i]
+            for j in range(i+1, len(surrouded_hex)):
+                other = surrouded_hex[j]
+                try:
+                    # Use neighbor_side to determine the proper direction
+                    dir_from_current = current.neighbor_side(other)
+                    dir_from_other = other.neighbor_side(current)
+                    
+                    current.set_neighbor(dir_from_current, other, bidirectional=False)
+                    other.set_neighbor(dir_from_other, current, bidirectional=False)
+                except ValueError:
+                    # Skip if hexes aren't actually neighbors
+                    continue
 
         return newly_created
-    
