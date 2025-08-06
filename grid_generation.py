@@ -21,7 +21,7 @@ class GridGeneration:
         for _ in range(1, generations):
             next_ring = []
             for hex in current_ring:
-                next_ring.extend(h for h in hex.create_neighbors() if h not in hexes)
+                next_ring.extend(hex.create_neighbors())
             hexes.extend(next_ring)
             current_ring = next_ring
         
