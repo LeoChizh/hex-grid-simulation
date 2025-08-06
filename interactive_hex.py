@@ -1,3 +1,5 @@
+#intaractive_hex.py
+
 import pygame
 from hexagon import HexRenderer
 
